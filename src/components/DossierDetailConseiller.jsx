@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { X, Loader, AlertCircle, Send, Pencil, Eye, User, FolderOpen, CheckCircle, Upload, MessageSquare, Mail, MapPin, Phone, Globe, BookOpen, FileText, Calendar, Shield, Award, School, Trash2, Plus, Download, ArrowLeft } from 'lucide-react';
+import { X, Loader, AlertCircle, Send, Pencil, Eye, User, FolderOpen, CheckCircle, Upload, MessageSquare, Mail, MapPin, Phone, Globe, BookOpen, FileText, Calendar, Shield, Award, School, Trash2, Plus, Download, ArrowLeft, CreditCard } from 'lucide-react';
 import {
   apiGetInfosDossier, apiListPiecesJointes, apiGetPieceJointeUrl, apiTelechargerPiecesJointesZip, apiUpdateDossierStatus,
   apiAddPieceJointe, apiUpdatePieceJointeStatus, apiDeletePieceJointe, apiPutInfosDossier,
   apiListDossiersUniversite, apiListDossiersUniversiteByDossier, apiCreateDossierUniversite, apiUpdateDossierUniversite, apiDeleteDossierUniversite,
   apiGetDossierChecklist, apiUpdateDossierChecklist,
+  apiGetPaiementCampusFrance, apiGetRecuCampusFranceUrl,
   apiUploadLettreMotivationUniversite, apiUploadCvUniversite, apiGetLettreMotivationUniversiteUrl, apiGetCvUniversiteUrl,
 } from '../api/auth';
 import { useMessageModal } from '../context/MessageModalContext';
@@ -477,6 +478,9 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [checklist, setChecklist] = useState(null);
   const [updatingChecklist, setUpdatingChecklist] = useState(null);
+  const [paiementCampusFrance, setPaiementCampusFrance] = useState(null);
+  const [montantCampusFrance, setMontantCampusFrance] = useState(85000);
+  const [viewingRecu, setViewingRecu] = useState(false);
   const fileInputRef = useRef(null);
 
   const fetchDetails = useCallback(async () => {
@@ -501,6 +505,14 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
     try {
       setChecklist(await apiGetDossierChecklist(token, dossier.id));
     } catch { setChecklist(null); }
+    try {
+      const data = await apiGetPaiementCampusFrance(token, dossier.code_dossier);
+      setPaiementCampusFrance(data.paiement);
+      setMontantCampusFrance(data.montant || 85000);
+    } catch {
+      setPaiementCampusFrance(null);
+      setMontantCampusFrance(85000);
+    }
     setLoading(false);
   }, [token, dossier.code_dossier]);
 
@@ -618,6 +630,19 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
       setInfos(prev => ({ ...prev, status: oldStatus }));
       alert(err.message);
     } finally { setUpdatingInfos(false); }
+  };
+
+  const handleViewRecuCampusFrance = async () => {
+    if (!paiementCampusFrance?.id) return;
+    setViewingRecu(true);
+    try {
+      const { url } = await apiGetRecuCampusFranceUrl(token, paiementCampusFrance.id);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      alert(err.message || 'Impossible d\'ouvrir le reçu');
+    } finally {
+      setViewingRecu(false);
+    }
   };
 
   const handleChecklistChange = async (champ, valeur) => {
@@ -810,6 +835,51 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
             ) : (
               <p style={{color:'#94a3b8',fontSize:'.875rem',margin:0}}>Aucune information académique renseignée.</p>
             )}
+          </SectionCard>
+
+          {/* ── Paiement Campus France ── */}
+          <SectionCard icon={CreditCard} title="Paiement des frais Campus France">
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:'.75rem'}}>
+              <div style={{background:'#f8fafc',borderRadius:'.5rem',padding:'.75rem'}}>
+                <div style={{fontSize:'.75rem',color:'#64748b',marginBottom:'.35rem'}}>Montant</div>
+                <div style={{fontSize:'1rem',fontWeight:700,color:'#0f172a'}}>{montantCampusFrance.toLocaleString('fr-FR')} FCFA</div>
+              </div>
+              <div style={{background:'#f8fafc',borderRadius:'.5rem',padding:'.75rem'}}>
+                <div style={{fontSize:'.75rem',color:'#64748b',marginBottom:'.35rem'}}>Statut du reçu</div>
+                <span style={{
+                  background:paiementCampusFrance?.recu?'#dcfce7':'#ffedd5',
+                  color:paiementCampusFrance?.recu?'#166534':'#9a3412',
+                  border:`1px solid ${paiementCampusFrance?.recu?'#bbf7d0':'#fed7aa'}`,
+                  padding:'.5rem 1rem',borderRadius:'999px',fontSize:'.85rem',fontWeight:600,display:'inline-flex',alignItems:'center',gap:'.3rem',
+                }}>
+                  {paiementCampusFrance?.recu ? 'Reçu déposé' : 'En attente du reçu'}
+                </span>
+              </div>
+              <div style={{background:'#f8fafc',borderRadius:'.5rem',padding:'.75rem'}}>
+                <div style={{fontSize:'.75rem',color:'#64748b',marginBottom:'.35rem'}}>Date de dépôt</div>
+                <div style={{fontSize:'.9rem',fontWeight:600,color:'#0f172a'}}>
+                  {paiementCampusFrance?.date_depot ? new Date(paiementCampusFrance.date_depot).toLocaleDateString('fr-FR') : '—'}
+                </div>
+              </div>
+            </div>
+            <div style={{marginTop:'1rem',display:'flex',alignItems:'center',justifyContent:'space-between',gap:'.75rem',flexWrap:'wrap',background:'#fbfaf7',border:'1px solid #eef2f7',borderRadius:'.5rem',padding:'.75rem .9rem'}}>
+              <div style={{display:'flex',alignItems:'center',gap:'.6rem',minWidth:0}}>
+                <div style={{width:34,height:34,borderRadius:'.5rem',background:'#f5f0e4',display:'flex',alignItems:'center',justifyContent:'center',color:'#0c1c3f',flexShrink:0}}>
+                  <FileText size={16}/>
+                </div>
+                <div style={{minWidth:0}}>
+                  <div style={{fontSize:'.85rem',fontWeight:600,color:'#1e293b'}}>Reçu de paiement</div>
+                  <div style={{fontSize:'.75rem',color:'#64748b',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
+                    {paiementCampusFrance?.recu || 'Aucun reçu déposé par l’étudiant'}
+                  </div>
+                </div>
+              </div>
+              {paiementCampusFrance?.recu && (
+                <button style={btnPrimary} onClick={handleViewRecuCampusFrance} disabled={viewingRecu}>
+                  {viewingRecu ? <Loader size={12} className="auth-spinner"/> : <Eye size={12}/>} Voir le reçu
+                </button>
+              )}
+            </div>
           </SectionCard>
 
           {/* ── Pièces jointes ── */}

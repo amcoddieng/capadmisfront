@@ -216,6 +216,35 @@ export async function apiUpdatePieceJointeStatus(token, id, status) {
   return data.piece;
 }
 
+export async function apiGetPaiementCampusFrance(token, codeDossier) {
+  const res = await authFetch(`${BASE}/paiements-campus-france/dossier/${codeDossier}`, {
+    headers: { Authorization: `Bearer ${token}` }, credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'Impossible de récupérer le paiement Campus France');
+  return data;
+}
+
+export async function apiUploadRecuCampusFrance(token, codeDossier, formData) {
+  const res = await authFetch(`${BASE}/paiements-campus-france/dossier/${codeDossier}/recu`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }, credentials: 'include',
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'Erreur lors de l\'envoi du reçu');
+  return data.paiement;
+}
+
+export async function apiGetRecuCampusFranceUrl(token, id) {
+  const res = await authFetch(`${BASE}/paiements-campus-france/${id}/recu`, {
+    headers: { Authorization: `Bearer ${token}` }, credentials: 'include',
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'Impossible d\'obtenir le reçu');
+  return data;
+}
+
 export async function apiGetInfosDossier(token, codeDossier) {
   const res = await authFetch(`${BASE}/infos-dossier/${codeDossier}`, {
     headers: { Authorization: `Bearer ${token}` }, credentials: 'include',

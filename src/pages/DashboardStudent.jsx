@@ -4,13 +4,14 @@ import {
   LogOut, User, FolderOpen,
   Bell, MessageSquare, ChevronDown, Pencil, X,
   Loader, AlertCircle, CheckCircle, FolderSearch, Lock,
-  Download, Trash2, Upload, RefreshCw, Eye, School, AlertTriangle, FileText,
+  Download, Trash2, Upload, RefreshCw, Eye, School, AlertTriangle, FileText, Send, CreditCard,
 } from 'lucide-react';
 import logoHeader from '../assets/les images du site/logo-horizontal-2x.png';
 import {
   getSession, clearSession, apiLogout, apiGetMe, apiUpdateMe,
   apiGetDossier, apiGetInfosDossier, apiPostInfosDossier, apiPutInfosDossier,
   apiListPiecesJointes, apiGetPieceJointeUrl, apiAddPieceJointe, apiReplacePieceJointe, apiDeletePieceJointe,
+  apiGetPaiementCampusFrance, apiUploadRecuCampusFrance, apiGetRecuCampusFranceUrl,
   apiListDossiersUniversiteByDossier, apiUpdateAvisEtudiant, apiGetLettreMotivationUniversiteUrl, apiGetCvUniversiteUrl,
 } from '../api/auth';
 import { useNotifications } from '../hooks/useNotifications';
@@ -625,6 +626,9 @@ function PageDossier({ token, email }) {
         )}
       </div>
 
+      {/* Section paiement Campus France */}
+      <SectionPaiementCampusFrance token={token} codeDossier={dossier.code_dossier} />
+
       {/* Carte conseillers */}
       <div className="info-card" style={{ marginTop: '1.25rem' }}>
         <div className="info-card__header">
@@ -893,6 +897,142 @@ function ModalInfosDossier({ token, codeDossier, infos, onClose, onSuccess }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ── Section paiement Campus France ── */
+function SectionPaiementCampusFrance({ token, codeDossier }) {
+  const [montant, setMontant] = useState(85000);
+  const [paiement, setPaiement] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiGetPaiementCampusFrance(token, codeDossier)
+      .then(data => {
+        if (!active) return;
+        setMontant(data.montant || 85000);
+        setPaiement(data.paiement);
+      })
+      .catch(e => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [token, codeDossier]);
+
+  const handleUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { setError('Le reçu ne doit pas dépasser 10 Mo.'); return; }
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (!['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext || '')) {
+      setError('Le reçu doit être un PDF ou une image.');
+      return;
+    }
+
+    setUploading(true);
+    setError('');
+    setSuccess('');
+    try {
+      const fd = new FormData();
+      fd.append('fichier', file);
+      const updated = await apiUploadRecuCampusFrance(token, codeDossier, fd);
+      setPaiement(updated);
+      setSuccess(paiement?.recu ? 'Reçu remplacé avec succès.' : 'Reçu ajouté avec succès.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleView = async () => {
+    if (!paiement?.id) return;
+    setViewing(true);
+    setError('');
+    try {
+      const { url } = await apiGetRecuCampusFranceUrl(token, paiement.id);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setViewing(false);
+    }
+  };
+
+  return (
+    <div className="info-card" style={{ marginTop: '1.25rem' }}>
+      <div className="info-card__header">
+        <div>
+          <h2 className="info-card__title" style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+            <CreditCard size={16} /> Paiement des frais Campus France
+          </h2>
+          <p style={{ fontSize: '.8125rem', color: 'var(--slate-400)', marginTop: '.125rem' }}>
+            Déposez ici le reçu de votre paiement auprès de Campus France.
+          </p>
+        </div>
+        <label className="info-card__edit-btn" style={{ cursor: uploading ? 'default' : 'pointer', opacity: uploading ? .6 : 1 }}>
+          {uploading ? <Loader size={14} className="auth-spinner" /> : <Upload size={14} />}
+          {uploading ? 'Envoi…' : paiement?.recu ? 'Remplacer le reçu' : 'Uploader le reçu'}
+          <input
+            type="file"
+            accept="application/pdf,image/*"
+            style={{ display: 'none' }}
+            disabled={uploading}
+            onChange={handleUpload}
+          />
+        </label>
+      </div>
+
+      {error && (
+        <div className="auth-error" style={{ margin: '0 0 .75rem' }}>
+          <AlertCircle size={15} /> {error}
+        </div>
+      )}
+      {success && (
+        <div className="modal__success" style={{ margin: '0 0 .75rem' }}>
+          <CheckCircle size={15} /> {success}
+        </div>
+      )}
+
+      {loading ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', color: 'var(--slate-400)', fontSize: '.875rem' }}>
+          <Loader size={16} className="auth-spinner" /> Chargement…
+        </div>
+      ) : (
+        <div className="info-grid">
+          <div className="info-field">
+            <span className="info-field__label">Montant</span>
+            <span className="info-field__value">{montant.toLocaleString('fr-FR')} FCFA</span>
+          </div>
+          <div className="info-field">
+            <span className="info-field__label">Statut du reçu</span>
+            <span className={`status-badge status-badge--${paiement?.recu ? 'green' : 'orange'}`}>
+              {paiement?.recu ? 'Reçu déposé' : 'En attente du reçu'}
+            </span>
+          </div>
+          <div className="info-field">
+            <span className="info-field__label">Date de dépôt</span>
+            <span className="info-field__value">{paiement?.date_depot ? formatDate(paiement.date_depot) : '—'}</span>
+          </div>
+          <div className="info-field">
+            <span className="info-field__label">Reçu</span>
+            {paiement?.recu ? (
+              <button className="info-card__edit-btn" style={{ fontSize: '.78rem', padding: '.25rem .55rem' }} onClick={handleView} disabled={viewing}>
+                {viewing ? <Loader size={13} className="auth-spinner" /> : <Eye size={13} />}
+                Voir le reçu
+              </button>
+            ) : (
+              <span className="info-field__value" style={{ color: 'var(--slate-400)' }}>Aucun reçu déposé</span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
