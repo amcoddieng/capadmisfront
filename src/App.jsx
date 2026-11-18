@@ -16,6 +16,8 @@ const Pourquoi = lazy(() => import('./pages/Pourquoi'));
 const Analyse = lazy(() => import('./pages/Analyse'));
 const FAQ = lazy(() => import('./pages/FAQ'));
 const Contact = lazy(() => import('./pages/Contact'));
+const LandingCampusFrance = lazy(() => import('./pages/LandingCampusFrance'));
+const Merci = lazy(() => import('./pages/Merci'));
 const Confidentialite = lazy(() => import('./pages/Confidentialite'));
 const Temoignages = lazy(() => import('./pages/Temoignages'));
 const Auth = lazy(() => import('./pages/Auth'));
@@ -107,6 +109,8 @@ function App() {
           <Route path="/faq" element={<Layout><FAQ /></Layout>} />
           <Route path="/temoignages" element={<Layout><Temoignages /></Layout>} />
           <Route path="/contact" element={<Layout><Contact /></Layout>} />
+          <Route path="/campus-france" element={<Layout><LandingCampusFrance /></Layout>} />
+          <Route path="/merci" element={<Layout><Merci /></Layout>} />
           <Route path="/confidentialite" element={<Layout><Confidentialite /></Layout>} />
           <Route path="/blog" element={<Layout><Blog /></Layout>} />
           <Route path="/blog/:slug" element={<Layout><BlogArticle /></Layout>} />

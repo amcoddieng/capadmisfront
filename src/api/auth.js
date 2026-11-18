@@ -58,6 +58,17 @@ export async function apiRegister(payload) {
   return data;
 }
 
+export async function apiSubmitLandingLead(payload) {
+  const res = await authFetch(`${BASE}/landing-leads`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || 'Erreur lors de l\'envoi du formulaire');
+  return data;
+}
+
 export async function apiContacterMoi(payload) {
   const res = await authFetch(`${BASE}/contacter-moi`, {
     method: 'POST',
