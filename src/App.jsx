@@ -31,6 +31,14 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 const Blog = lazy(() => import('./pages/Blog'));
 const BlogArticle = lazy(() => import('./pages/BlogArticle'));
 
+function MetaPixelTracker() {
+  const location = useLocation();
+  useEffect(() => {
+    if (typeof window.fbq === 'function') window.fbq('track', 'PageView');
+  }, [location.pathname]);
+  return null;
+}
+
 /* ── Guards de route ── */
 function AuthLoading() {
   return (
@@ -97,6 +105,7 @@ function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <MetaPixelTracker />
       <MessageModalProvider>
         <Suspense fallback={<AuthLoading />}>
         <Routes>

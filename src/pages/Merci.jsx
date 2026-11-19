@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ArrowRight, CheckCircle, MessageCircle } from 'lucide-react';
@@ -5,6 +6,12 @@ import { ArrowRight, CheckCircle, MessageCircle } from 'lucide-react';
 export default function Merci() {
   const location = useLocation();
   const prenom = location.state?.prenom;
+
+  useEffect(() => {
+    if (typeof window.fbq === 'function') {
+      window.fbq('track', 'Lead');
+    }
+  }, []);
 
   return (
     <main className="merci-page">
