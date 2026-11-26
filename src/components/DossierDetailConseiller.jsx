@@ -5,7 +5,7 @@ import {
   apiAddPieceJointe, apiUpdatePieceJointeStatus, apiDeletePieceJointe, apiPutInfosDossier,
   apiListDossiersUniversite, apiListDossiersUniversiteByDossier, apiCreateDossierUniversite, apiUpdateDossierUniversite, apiDeleteDossierUniversite,
   apiGetDossierChecklist, apiUpdateDossierChecklist,
-  apiGetPaiementCampusFrance, apiGetRecuCampusFranceUrl,
+  apiGetPaiementCampusFrance, apiGetRecuCampusFranceUrl, apiUploadRecuCampusFrance,
   apiUploadLettreMotivationUniversite, apiUploadCvUniversite, apiGetLettreMotivationUniversiteUrl, apiGetCvUniversiteUrl,
 } from '../api/auth';
 import { useMessageModal } from '../context/MessageModalContext';
@@ -481,6 +481,7 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
   const [paiementCampusFrance, setPaiementCampusFrance] = useState(null);
   const [montantCampusFrance, setMontantCampusFrance] = useState(85000);
   const [viewingRecu, setViewingRecu] = useState(false);
+  const [uploadingRecu, setUploadingRecu] = useState(false);
   const fileInputRef = useRef(null);
 
   const fetchDetails = useCallback(async () => {
@@ -642,6 +643,31 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
       alert(err.message || 'Impossible d\'ouvrir le reçu');
     } finally {
       setViewingRecu(false);
+    }
+  };
+
+  const handleUploadRecuCampusFrance = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (!['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+      alert('Format non accepté (PDF ou image uniquement)');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Fichier trop volumineux (10 Mo maximum)');
+      return;
+    }
+    setUploadingRecu(true);
+    try {
+      const formData = new FormData();
+      formData.append('fichier', file);
+      setPaiementCampusFrance(await apiUploadRecuCampusFrance(token, dossier.code_dossier, formData));
+    } catch (err) {
+      alert(err.message || 'Erreur lors de l\'envoi du reçu');
+    } finally {
+      setUploadingRecu(false);
     }
   };
 
@@ -874,11 +900,20 @@ export default function DossierDetailConseiller({ token, personnel, dossier, onC
                   </div>
                 </div>
               </div>
-              {paiementCampusFrance?.recu && (
-                <button style={btnPrimary} onClick={handleViewRecuCampusFrance} disabled={viewingRecu}>
-                  {viewingRecu ? <Loader size={12} className="auth-spinner"/> : <Eye size={12}/>} Voir le reçu
-                </button>
-              )}
+              <div style={{display:'flex',alignItems:'center',gap:'.5rem',flexWrap:'wrap'}}>
+                {paiementCampusFrance?.recu && (
+                  <button style={btnPrimary} onClick={handleViewRecuCampusFrance} disabled={viewingRecu}>
+                    {viewingRecu ? <Loader size={12} className="auth-spinner"/> : <Eye size={12}/>} Voir le reçu
+                  </button>
+                )}
+                {isSuperAdmin && (
+                  <label style={{...btnPrimary, cursor: uploadingRecu ? 'wait' : 'pointer', opacity: uploadingRecu ? .7 : 1}}>
+                    {uploadingRecu ? <Loader size={12} className="auth-spinner"/> : <Upload size={12}/>}
+                    {uploadingRecu ? 'Envoi…' : paiementCampusFrance?.recu ? 'Remplacer le reçu' : 'Téléverser le reçu'}
+                    <input type="file" accept="application/pdf,image/*" hidden disabled={uploadingRecu} onChange={handleUploadRecuCampusFrance} />
+                  </label>
+                )}
+              </div>
             </div>
           </SectionCard>
 
